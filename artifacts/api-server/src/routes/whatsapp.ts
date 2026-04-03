@@ -10,27 +10,77 @@ const router: IRouter = Router();
 const WHATSAPP_BASE_URL = "https://growth.thewiseparrot.club/api/v1/whatsapp/";
 
 interface Subscriber {
-  id?: number;
-  name?: string;
-  phone?: string;
-  created_at?: string;
-  labels?: Array<{ id: number; name: string; color: string }>;
+  subscriber_id?: number;
+  chat_id?: string;
+  first_name?: string;
+  last_name?: string;
+  email?: string | null;
+  gender?: string | null;
+  unseen_count?: number;
+  label_names?: string | null;
+  custom_fields?: unknown;
+  last_message_time?: string | null;
   [key: string]: unknown;
 }
 
-interface Label {
-  id?: number;
-  name?: string;
-  color?: string;
+interface ApiResponse {
+  status: string;
+  message: Subscriber[];
+  total?: number;
   [key: string]: unknown;
 }
 
-async function fetchSubscribers(
+async function fetchAllSubscribers(
+  phoneNumberId: string,
+  apiKey: string
+): Promise<{ subscribers: Subscriber[]; error: string | null }> {
+  const batchSize = 5000;
+  let offset = 0;
+  const all: Subscriber[] = [];
+
+  // Fetch first batch to determine total
+  const firstBatch = await fetchSubscriberBatch(phoneNumberId, apiKey, batchSize, 0);
+  if (firstBatch.error || !firstBatch.data) {
+    return { subscribers: [], error: firstBatch.error ?? "Failed to fetch subscribers" };
+  }
+
+  const firstData = firstBatch.data;
+  const firstSubscribers = Array.isArray(firstData.message) ? firstData.message : [];
+  all.push(...firstSubscribers);
+
+  // If we got a full batch, fetch more in parallel (cap at 5 batches = 25000 subscribers)
+  if (firstSubscribers.length === batchSize) {
+    const totalFromApi = firstData.total;
+    const estimatedTotal =
+      typeof totalFromApi === "number" ? totalFromApi : batchSize * 2;
+    const remainingBatches = Math.min(
+      Math.ceil((estimatedTotal - batchSize) / batchSize),
+      4 // max 4 more batches
+    );
+
+    const promises = [];
+    for (let i = 1; i <= remainingBatches; i++) {
+      offset = i * batchSize;
+      promises.push(fetchSubscriberBatch(phoneNumberId, apiKey, batchSize, offset));
+    }
+
+    const results = await Promise.all(promises);
+    for (const result of results) {
+      if (result.data && Array.isArray(result.data.message)) {
+        all.push(...result.data.message);
+      }
+    }
+  }
+
+  return { subscribers: all, error: null };
+}
+
+async function fetchSubscriberBatch(
   phoneNumberId: string,
   apiKey: string,
-  limit = 5000,
-  offset = 0
-): Promise<{ data: Subscriber[] | null; error: string | null }> {
+  limit: number,
+  offset: number
+): Promise<{ data: ApiResponse | null; error: string | null }> {
   try {
     const params = new URLSearchParams({
       apiToken: apiKey,
@@ -45,93 +95,33 @@ async function fetchSubscribers(
         Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",
       },
-      signal: AbortSignal.timeout(30000),
+      signal: AbortSignal.timeout(60000),
     });
 
     if (!res.ok) {
-      return { data: null, error: `API error ${res.status}: ${res.statusText}` };
+      const text = await res.text().catch(() => "");
+      return { data: null, error: `API error ${res.status}: ${res.statusText}. ${text.slice(0, 200)}` };
     }
 
-    const json = await res.json();
+    const json = (await res.json()) as ApiResponse;
     return { data: json, error: null };
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
     return { data: null, error: msg };
   }
-}
-
-async function fetchLabels(
-  phoneNumberId: string,
-  apiKey: string
-): Promise<{ data: Label[] | null; error: string | null }> {
-  try {
-    const params = new URLSearchParams({
-      apiToken: apiKey,
-      phone_number_id: phoneNumberId,
-    });
-
-    const url = `${WHATSAPP_BASE_URL}labels?${params.toString()}`;
-    const res = await fetch(url, {
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      signal: AbortSignal.timeout(15000),
-    });
-
-    if (!res.ok) {
-      return { data: null, error: `Labels API error ${res.status}: ${res.statusText}` };
-    }
-
-    const json = await res.json();
-    return { data: json, error: null };
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : String(err);
-    return { data: null, error: msg };
-  }
-}
-
-function extractSubscribers(rawData: unknown): Subscriber[] {
-  if (Array.isArray(rawData)) return rawData;
-  if (rawData && typeof rawData === "object") {
-    const obj = rawData as Record<string, unknown>;
-    if (Array.isArray(obj["data"])) return obj["data"] as Subscriber[];
-    if (Array.isArray(obj["subscribers"])) return obj["subscribers"] as Subscriber[];
-    if (Array.isArray(obj["contacts"])) return obj["contacts"] as Subscriber[];
-    if (Array.isArray(obj["results"])) return obj["results"] as Subscriber[];
-    const values = Object.values(obj);
-    for (const v of values) {
-      if (Array.isArray(v)) return v as Subscriber[];
-    }
-  }
-  return [];
-}
-
-function extractLabels(rawData: unknown): Label[] {
-  if (Array.isArray(rawData)) return rawData;
-  if (rawData && typeof rawData === "object") {
-    const obj = rawData as Record<string, unknown>;
-    if (Array.isArray(obj["data"])) return obj["data"] as Label[];
-    if (Array.isArray(obj["labels"])) return obj["labels"] as Label[];
-    const values = Object.values(obj);
-    for (const v of values) {
-      if (Array.isArray(v)) return v as Label[];
-    }
-  }
-  return [];
 }
 
 function analyzeSubscribers(subscribers: Subscriber[]) {
   const monthMap: Record<string, number> = {};
   const weekMap: Record<string, number> = {};
   const dayMap: Record<string, number> = {};
-  const labelMap: Record<string, { count: number; color: string | null }> = {};
+  const labelMap: Record<string, number> = {};
 
   for (const sub of subscribers) {
-    const raw = sub["created_at"] ?? sub["createdAt"] ?? sub["date_created"] ?? sub["timestamp"];
-    const dateStr = typeof raw === "string" ? raw : null;
+    // Date analysis from last_message_time
+    const dateStr = typeof sub.last_message_time === "string" ? sub.last_message_time : null;
 
-    if (dateStr) {
+    if (dateStr && dateStr.trim()) {
       const d = new Date(dateStr);
       if (!isNaN(d.getTime())) {
         const year = d.getFullYear();
@@ -140,13 +130,13 @@ function analyzeSubscribers(subscribers: Subscriber[]) {
         monthMap[monthKey] = (monthMap[monthKey] ?? 0) + 1;
 
         const startOfYear = new Date(year, 0, 1);
-        const weekNum = Math.ceil(
-          ((d.getTime() - startOfYear.getTime()) / 86400000 + startOfYear.getDay() + 1) / 7
-        );
-        const weekKey = `W${weekNum} ${year}`;
+        const dayOfYear = Math.floor((d.getTime() - startOfYear.getTime()) / 86400000);
+        const weekNum = Math.ceil((dayOfYear + startOfYear.getDay() + 1) / 7);
+        const weekKey = `W${String(weekNum).padStart(2, "0")} ${year}`;
         weekMap[weekKey] = (weekMap[weekKey] ?? 0) + 1;
 
         const dayKey = d.toLocaleDateString("en-US", {
+          year: "numeric",
           month: "short",
           day: "numeric",
         });
@@ -154,40 +144,19 @@ function analyzeSubscribers(subscribers: Subscriber[]) {
       }
     }
 
-    const subLabels = sub["labels"] ?? sub["tags"] ?? sub["label"];
-    if (Array.isArray(subLabels)) {
-      for (const lbl of subLabels) {
-        const name =
-          typeof lbl === "string"
-            ? lbl
-            : typeof lbl === "object" && lbl !== null
-            ? String((lbl as Record<string, unknown>)["name"] ?? "Unknown")
-            : "Unknown";
-        const color =
-          typeof lbl === "object" && lbl !== null
-            ? String((lbl as Record<string, unknown>)["color"] ?? "")
-            : null;
-        if (!labelMap[name]) {
-          labelMap[name] = { count: 0, color };
-        }
-        labelMap[name].count += 1;
+    // Label analysis: label_names is a comma-separated string e.g. "Hot,Warm,Demo Booked"
+    const labelNames = sub.label_names;
+    if (typeof labelNames === "string" && labelNames.trim()) {
+      const parts = labelNames.split(",").map((l) => l.trim()).filter(Boolean);
+      for (const name of parts) {
+        labelMap[name] = (labelMap[name] ?? 0) + 1;
       }
-    } else if (typeof subLabels === "string" && subLabels.trim()) {
-      const name = subLabels.trim();
-      if (!labelMap[name]) {
-        labelMap[name] = { count: 0, color: null };
-      }
-      labelMap[name].count += 1;
     }
   }
 
   const monthWise = Object.entries(monthMap)
     .map(([label, count]) => ({ label, count }))
-    .sort((a, b) => {
-      const da = new Date(a.label);
-      const db2 = new Date(b.label);
-      return da.getTime() - db2.getTime();
-    });
+    .sort((a, b) => new Date(a.label).getTime() - new Date(b.label).getTime());
 
   const weekWise = Object.entries(weekMap)
     .map(([label, count]) => ({ label, count }))
@@ -195,14 +164,10 @@ function analyzeSubscribers(subscribers: Subscriber[]) {
 
   const dayWise = Object.entries(dayMap)
     .map(([label, count]) => ({ label, count }))
-    .sort((a, b) => {
-      const da = new Date(`${a.label} ${new Date().getFullYear()}`);
-      const db2 = new Date(`${b.label} ${new Date().getFullYear()}`);
-      return da.getTime() - db2.getTime();
-    });
+    .sort((a, b) => new Date(a.label).getTime() - new Date(b.label).getTime());
 
   const labelWise = Object.entries(labelMap)
-    .map(([label, { count, color }]) => ({ label, count, color }))
+    .map(([label, count]) => ({ label, count, color: null }))
     .sort((a, b) => b.count - a.count);
 
   return { monthWise, weekWise, dayWise, labelWise };
@@ -216,14 +181,13 @@ router.get("/whatsapp/subscribers", async (req, res): Promise<void> => {
   }
 
   const { phoneNumberId, apiKey } = parsed.data;
-  const { data: rawData, error } = await fetchSubscribers(phoneNumberId, apiKey);
+  const { subscribers, error } = await fetchAllSubscribers(phoneNumberId, apiKey);
 
-  if (error || !rawData) {
-    res.status(500).json({ error: error ?? "Failed to fetch subscribers" });
+  if (error && subscribers.length === 0) {
+    res.status(500).json({ error });
     return;
   }
 
-  const subscribers = extractSubscribers(rawData);
   const { monthWise, weekWise, dayWise, labelWise } = analyzeSubscribers(subscribers);
 
   res.json({
@@ -232,7 +196,7 @@ router.get("/whatsapp/subscribers", async (req, res): Promise<void> => {
     weekWise,
     dayWise,
     labelWise,
-    rawData: subscribers.slice(0, 100),
+    rawData: subscribers.slice(0, 200),
   });
 });
 
@@ -244,21 +208,31 @@ router.get("/whatsapp/labels", async (req, res): Promise<void> => {
   }
 
   const { phoneNumberId, apiKey } = parsed.data;
-  const { data: rawData, error } = await fetchLabels(phoneNumberId, apiKey);
 
-  if (error || !rawData) {
-    res.status(500).json({ error: error ?? "Failed to fetch labels" });
+  // Derive labels from subscriber data since no standalone labels endpoint exists
+  const { subscribers, error } = await fetchAllSubscribers(phoneNumberId, apiKey);
+
+  if (error && subscribers.length === 0) {
+    res.status(500).json({ error });
     return;
   }
 
-  const labels = extractLabels(rawData);
-  const normalized = labels.map((l) => ({
-    id: typeof l["id"] === "number" ? l["id"] : null,
-    name: typeof l["name"] === "string" ? l["name"] : String(l["id"] ?? "Unknown"),
-    color: typeof l["color"] === "string" ? l["color"] : null,
-  }));
+  const labelSet = new Map<string, number>();
+  for (const sub of subscribers) {
+    const labelNames = sub.label_names;
+    if (typeof labelNames === "string" && labelNames.trim()) {
+      const parts = labelNames.split(",").map((l) => l.trim()).filter(Boolean);
+      for (const name of parts) {
+        labelSet.set(name, (labelSet.get(name) ?? 0) + 1);
+      }
+    }
+  }
 
-  res.json({ labels: normalized, total: normalized.length });
+  const labels = Array.from(labelSet.entries())
+    .map(([name, count], i) => ({ id: i + 1, name, color: null, count }))
+    .sort((a, b) => b.count - a.count);
+
+  res.json({ labels, total: labels.length });
 });
 
 router.get("/whatsapp/analytics", async (req, res): Promise<void> => {
@@ -270,33 +244,36 @@ router.get("/whatsapp/analytics", async (req, res): Promise<void> => {
 
   const { phoneNumberId, apiKey } = parsed.data;
 
-  const [subscribersResult, labelsResult] = await Promise.allSettled([
-    fetchSubscribers(phoneNumberId, apiKey),
-    fetchLabels(phoneNumberId, apiKey),
-  ]);
-
-  let subscribers: Subscriber[] = [];
-  let labels: Label[] = [];
-  let errorMsg: string | null = null;
-
-  if (subscribersResult.status === "fulfilled" && subscribersResult.value.data) {
-    subscribers = extractSubscribers(subscribersResult.value.data);
-  } else if (subscribersResult.status === "fulfilled" && subscribersResult.value.error) {
-    errorMsg = subscribersResult.value.error;
-  } else if (subscribersResult.status === "rejected") {
-    errorMsg = "Failed to fetch subscribers";
-  }
-
-  if (labelsResult.status === "fulfilled" && labelsResult.value.data) {
-    labels = extractLabels(labelsResult.value.data);
-  }
+  const { subscribers, error } = await fetchAllSubscribers(phoneNumberId, apiKey);
 
   const { monthWise, weekWise, dayWise, labelWise } = analyzeSubscribers(subscribers);
 
-  const normalizedLabels = labels.map((l) => ({
-    id: typeof l["id"] === "number" ? l["id"] : null,
-    name: typeof l["name"] === "string" ? l["name"] : String(l["id"] ?? "Unknown"),
-    color: typeof l["color"] === "string" ? l["color"] : null,
+  // Derive unique labels from subscriber data
+  const labelSet = new Map<string, number>();
+  for (const sub of subscribers) {
+    const labelNames = sub.label_names;
+    if (typeof labelNames === "string" && labelNames.trim()) {
+      const parts = labelNames.split(",").map((l) => l.trim()).filter(Boolean);
+      for (const name of parts) {
+        labelSet.set(name, (labelSet.get(name) ?? 0) + 1);
+      }
+    }
+  }
+
+  const labels = Array.from(labelSet.entries())
+    .map(([name, count], i) => ({ id: i + 1, name, color: null, count }))
+    .sort((a, b) => b.count - a.count);
+
+  // Prepare sanitized raw data (avoid sending huge payload)
+  const rawData = subscribers.slice(0, 200).map((s) => ({
+    subscriber_id: s.subscriber_id,
+    chat_id: s.chat_id,
+    first_name: s.first_name,
+    last_name: s.last_name,
+    email: s.email,
+    label_names: s.label_names,
+    last_message_time: s.last_message_time,
+    unseen_count: s.unseen_count,
   }));
 
   res.json({
@@ -305,10 +282,10 @@ router.get("/whatsapp/analytics", async (req, res): Promise<void> => {
     weekWise,
     dayWise,
     labelWise,
-    labels: normalizedLabels,
-    rawData: subscribers.slice(0, 200),
-    success: !errorMsg,
-    error: errorMsg,
+    labels,
+    rawData,
+    success: subscribers.length > 0 || !error,
+    error: error ?? null,
   });
 });
 
