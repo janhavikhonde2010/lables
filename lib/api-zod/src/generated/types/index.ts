@@ -6,4 +6,16 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from "./analyticsResult";
+export * from "./analyticsResultRawDataItem";
+export * from "./errorResponse";
+export * from "./fullAnalytics";
+export * from "./fullAnalyticsRawDataItem";
+export * from "./getAnalyticsParams";
+export * from "./getLabelsParams";
+export * from "./getSubscribersParams";
 export * from "./healthStatus";
+export * from "./labelItem";
+export * from "./labelsResult";
+export * from "./labelStat";
+export * from "./timeStat";

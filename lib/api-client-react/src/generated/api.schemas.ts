@@ -8,3 +8,73 @@
 export interface HealthStatus {
   status: string;
 }
+
+export interface ErrorResponse {
+  error: string;
+}
+
+export interface TimeStat {
+  label: string;
+  count: number;
+}
+
+export interface LabelStat {
+  label: string;
+  count: number;
+  /** @nullable */
+  color: string | null;
+}
+
+export type AnalyticsResultRawDataItem = { [key: string]: unknown };
+
+export interface AnalyticsResult {
+  total: number;
+  monthWise: TimeStat[];
+  weekWise: TimeStat[];
+  dayWise: TimeStat[];
+  labelWise: LabelStat[];
+  rawData: AnalyticsResultRawDataItem[];
+}
+
+export interface LabelItem {
+  /** @nullable */
+  id: number | null;
+  name: string;
+  /** @nullable */
+  color: string | null;
+}
+
+export interface LabelsResult {
+  labels: LabelItem[];
+  total: number;
+}
+
+export type FullAnalyticsRawDataItem = { [key: string]: unknown };
+
+export interface FullAnalytics {
+  total: number;
+  monthWise: TimeStat[];
+  weekWise: TimeStat[];
+  dayWise: TimeStat[];
+  labelWise: LabelStat[];
+  labels: LabelItem[];
+  rawData: FullAnalyticsRawDataItem[];
+  success: boolean;
+  /** @nullable */
+  error: string | null;
+}
+
+export type GetSubscribersParams = {
+  phoneNumberId: string;
+  apiKey: string;
+};
+
+export type GetLabelsParams = {
+  phoneNumberId: string;
+  apiKey: string;
+};
+
+export type GetAnalyticsParams = {
+  phoneNumberId: string;
+  apiKey: string;
+};

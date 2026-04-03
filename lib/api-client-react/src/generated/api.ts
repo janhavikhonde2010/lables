@@ -13,7 +13,16 @@ import type {
   UseQueryResult,
 } from "@tanstack/react-query";
 
-import type { HealthStatus } from "./api.schemas";
+import type {
+  AnalyticsResult,
+  ErrorResponse,
+  FullAnalytics,
+  GetAnalyticsParams,
+  GetLabelsParams,
+  GetSubscribersParams,
+  HealthStatus,
+  LabelsResult,
+} from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
 import type { ErrorType } from "../custom-fetch";
@@ -92,6 +101,291 @@ export function useHealthCheck<
   request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getHealthCheckQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * Fetches subscribers/leads from the WhatsApp growth API
+ * @summary Fetch subscribers from WhatsApp API
+ */
+export const getGetSubscribersUrl = (params: GetSubscribersParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/whatsapp/subscribers?${stringifiedParams}`
+    : `/api/whatsapp/subscribers`;
+};
+
+export const getSubscribers = async (
+  params: GetSubscribersParams,
+  options?: RequestInit,
+): Promise<AnalyticsResult> => {
+  return customFetch<AnalyticsResult>(getGetSubscribersUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetSubscribersQueryKey = (params?: GetSubscribersParams) => {
+  return [`/api/whatsapp/subscribers`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetSubscribersQueryOptions = <
+  TData = Awaited<ReturnType<typeof getSubscribers>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  params: GetSubscribersParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getSubscribers>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetSubscribersQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getSubscribers>>> = ({
+    signal,
+  }) => getSubscribers(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getSubscribers>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetSubscribersQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getSubscribers>>
+>;
+export type GetSubscribersQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Fetch subscribers from WhatsApp API
+ */
+
+export function useGetSubscribers<
+  TData = Awaited<ReturnType<typeof getSubscribers>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  params: GetSubscribersParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getSubscribers>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetSubscribersQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * Fetches labels for chat analysis
+ * @summary Fetch labels from WhatsApp API
+ */
+export const getGetLabelsUrl = (params: GetLabelsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/whatsapp/labels?${stringifiedParams}`
+    : `/api/whatsapp/labels`;
+};
+
+export const getLabels = async (
+  params: GetLabelsParams,
+  options?: RequestInit,
+): Promise<LabelsResult> => {
+  return customFetch<LabelsResult>(getGetLabelsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetLabelsQueryKey = (params?: GetLabelsParams) => {
+  return [`/api/whatsapp/labels`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetLabelsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getLabels>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  params: GetLabelsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getLabels>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetLabelsQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getLabels>>> = ({
+    signal,
+  }) => getLabels(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getLabels>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetLabelsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getLabels>>
+>;
+export type GetLabelsQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Fetch labels from WhatsApp API
+ */
+
+export function useGetLabels<
+  TData = Awaited<ReturnType<typeof getLabels>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  params: GetLabelsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getLabels>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetLabelsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * Fetches subscribers and labels, then returns full analytics breakdown
+ * @summary Get full analytics for an account
+ */
+export const getGetAnalyticsUrl = (params: GetAnalyticsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/whatsapp/analytics?${stringifiedParams}`
+    : `/api/whatsapp/analytics`;
+};
+
+export const getAnalytics = async (
+  params: GetAnalyticsParams,
+  options?: RequestInit,
+): Promise<FullAnalytics> => {
+  return customFetch<FullAnalytics>(getGetAnalyticsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetAnalyticsQueryKey = (params?: GetAnalyticsParams) => {
+  return [`/api/whatsapp/analytics`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetAnalyticsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAnalytics>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  params: GetAnalyticsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getAnalytics>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetAnalyticsQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getAnalytics>>> = ({
+    signal,
+  }) => getAnalytics(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAnalytics>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAnalyticsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAnalytics>>
+>;
+export type GetAnalyticsQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Get full analytics for an account
+ */
+
+export function useGetAnalytics<
+  TData = Awaited<ReturnType<typeof getAnalytics>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  params: GetAnalyticsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getAnalytics>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAnalyticsQueryOptions(params, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

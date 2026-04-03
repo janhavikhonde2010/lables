@@ -10,6 +10,8 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: whatsapp
+    description: WhatsApp analytics operations
 paths:
   /healthz:
     get:
@@ -24,6 +26,118 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /whatsapp/subscribers:
+    get:
+      operationId: getSubscribers
+      tags: [whatsapp]
+      summary: Fetch subscribers from WhatsApp API
+      description: Fetches subscribers/leads from the WhatsApp growth API
+      parameters:
+        - name: phoneNumberId
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: apiKey
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Subscribers fetched and analyzed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnalyticsResult"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /whatsapp/labels:
+    get:
+      operationId: getLabels
+      tags: [whatsapp]
+      summary: Fetch labels from WhatsApp API
+      description: Fetches labels for chat analysis
+      parameters:
+        - name: phoneNumberId
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: apiKey
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Labels fetched
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LabelsResult"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /whatsapp/analytics:
+    get:
+      operationId: getAnalytics
+      tags: [whatsapp]
+      summary: Get full analytics for an account
+      description: Fetches subscribers and labels, then returns full analytics breakdown
+      parameters:
+        - name: phoneNumberId
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: apiKey
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Full analytics data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FullAnalytics"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +148,141 @@ components:
       required:
         - status
 
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+
+    TimeStat:
+      type: object
+      properties:
+        label:
+          type: string
+        count:
+          type: integer
+      required:
+        - label
+        - count
+
+    LabelStat:
+      type: object
+      properties:
+        label:
+          type: string
+        count:
+          type: integer
+        color:
+          type: ["string", "null"]
+      required:
+        - label
+        - count
+        - color
+
+    AnalyticsResult:
+      type: object
+      properties:
+        total:
+          type: integer
+        monthWise:
+          type: array
+          items:
+            $ref: "#/components/schemas/TimeStat"
+        weekWise:
+          type: array
+          items:
+            $ref: "#/components/schemas/TimeStat"
+        dayWise:
+          type: array
+          items:
+            $ref: "#/components/schemas/TimeStat"
+        labelWise:
+          type: array
+          items:
+            $ref: "#/components/schemas/LabelStat"
+        rawData:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+      required:
+        - total
+        - monthWise
+        - weekWise
+        - dayWise
+        - labelWise
+        - rawData
+
+    LabelItem:
+      type: object
+      properties:
+        id:
+          type: ["integer", "null"]
+        name:
+          type: string
+        color:
+          type: ["string", "null"]
+      required:
+        - id
+        - name
+        - color
+
+    LabelsResult:
+      type: object
+      properties:
+        labels:
+          type: array
+          items:
+            $ref: "#/components/schemas/LabelItem"
+        total:
+          type: integer
+      required:
+        - labels
+        - total
+
+    FullAnalytics:
+      type: object
+      properties:
+        total:
+          type: integer
+        monthWise:
+          type: array
+          items:
+            $ref: "#/components/schemas/TimeStat"
+        weekWise:
+          type: array
+          items:
+            $ref: "#/components/schemas/TimeStat"
+        dayWise:
+          type: array
+          items:
+            $ref: "#/components/schemas/TimeStat"
+        labelWise:
+          type: array
+          items:
+            $ref: "#/components/schemas/LabelStat"
+        labels:
+          type: array
+          items:
+            $ref: "#/components/schemas/LabelItem"
+        rawData:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        success:
+          type: boolean
+        error:
+          type: ["string", "null"]
+      required:
+        - total
+        - monthWise
+        - weekWise
+        - dayWise
+        - labelWise
+        - labels
+        - rawData
+        - success
+        - error

@@ -14,3 +14,110 @@ import * as zod from "zod";
 export const HealthCheckResponse = zod.object({
   status: zod.string(),
 });
+
+/**
+ * Fetches subscribers/leads from the WhatsApp growth API
+ * @summary Fetch subscribers from WhatsApp API
+ */
+export const GetSubscribersQueryParams = zod.object({
+  phoneNumberId: zod.coerce.string(),
+  apiKey: zod.coerce.string(),
+});
+
+export const GetSubscribersResponse = zod.object({
+  total: zod.number(),
+  monthWise: zod.array(
+    zod.object({
+      label: zod.string(),
+      count: zod.number(),
+    }),
+  ),
+  weekWise: zod.array(
+    zod.object({
+      label: zod.string(),
+      count: zod.number(),
+    }),
+  ),
+  dayWise: zod.array(
+    zod.object({
+      label: zod.string(),
+      count: zod.number(),
+    }),
+  ),
+  labelWise: zod.array(
+    zod.object({
+      label: zod.string(),
+      count: zod.number(),
+      color: zod.string().nullable(),
+    }),
+  ),
+  rawData: zod.array(zod.record(zod.string(), zod.unknown())),
+});
+
+/**
+ * Fetches labels for chat analysis
+ * @summary Fetch labels from WhatsApp API
+ */
+export const GetLabelsQueryParams = zod.object({
+  phoneNumberId: zod.coerce.string(),
+  apiKey: zod.coerce.string(),
+});
+
+export const GetLabelsResponse = zod.object({
+  labels: zod.array(
+    zod.object({
+      id: zod.number().nullable(),
+      name: zod.string(),
+      color: zod.string().nullable(),
+    }),
+  ),
+  total: zod.number(),
+});
+
+/**
+ * Fetches subscribers and labels, then returns full analytics breakdown
+ * @summary Get full analytics for an account
+ */
+export const GetAnalyticsQueryParams = zod.object({
+  phoneNumberId: zod.coerce.string(),
+  apiKey: zod.coerce.string(),
+});
+
+export const GetAnalyticsResponse = zod.object({
+  total: zod.number(),
+  monthWise: zod.array(
+    zod.object({
+      label: zod.string(),
+      count: zod.number(),
+    }),
+  ),
+  weekWise: zod.array(
+    zod.object({
+      label: zod.string(),
+      count: zod.number(),
+    }),
+  ),
+  dayWise: zod.array(
+    zod.object({
+      label: zod.string(),
+      count: zod.number(),
+    }),
+  ),
+  labelWise: zod.array(
+    zod.object({
+      label: zod.string(),
+      count: zod.number(),
+      color: zod.string().nullable(),
+    }),
+  ),
+  labels: zod.array(
+    zod.object({
+      id: zod.number().nullable(),
+      name: zod.string(),
+      color: zod.string().nullable(),
+    }),
+  ),
+  rawData: zod.array(zod.record(zod.string(), zod.unknown())),
+  success: zod.boolean(),
+  error: zod.string().nullable(),
+});
