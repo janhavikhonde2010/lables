@@ -268,7 +268,7 @@ export default function Home() {
     if (exportStart) params.set("startDate", exportStart);
     if (exportEnd) params.set("endDate", exportEnd);
 
-    const res = await fetch(`/api/whatsapp/export?${params.toString()}`);
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
     if (!res.ok) {
       const err = await res.json().catch(() => ({ error: "Export failed" }));
       throw new Error((err as { error?: string }).error ?? "Export failed");

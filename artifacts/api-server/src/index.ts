@@ -1,3 +1,5 @@
+import 'dotenv/config';  // ✅ ADD THIS LINE
+
 import app from "./app";
 import { logger } from "./lib/logger";
 
