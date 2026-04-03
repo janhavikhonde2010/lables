@@ -1,5 +1,6 @@
-import React, { useState, useCallback, useMemo } from "react";
+import React, { useState, useCallback, useMemo, useEffect } from "react";
 import { useGetAnalytics } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -135,11 +136,28 @@ function SectionTitle({ icon, title, description }: { icon: React.ReactNode; tit
   );
 }
 
+const CACHE_KEY = "twp_creds";
+
 /* ─── Main Component ────────────────────────────────────────── */
 export default function Home() {
-  const [apiKey, setApiKey] = useState("");
-  const [phoneNumberId, setPhoneNumberId] = useState("");
-  const [submittedCreds, setSubmittedCreds] = useState<Creds | null>(null);
+  const queryClient = useQueryClient();
+
+  /* Load cached creds on first render */
+  const [apiKey, setApiKey] = useState(() => {
+    try { return JSON.parse(localStorage.getItem(CACHE_KEY) ?? "{}").apiKey ?? ""; }
+    catch { return ""; }
+  });
+  const [phoneNumberId, setPhoneNumberId] = useState(() => {
+    try { return JSON.parse(localStorage.getItem(CACHE_KEY) ?? "{}").phoneNumberId ?? ""; }
+    catch { return ""; }
+  });
+  const [submittedCreds, setSubmittedCreds] = useState<Creds | null>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(CACHE_KEY) ?? "null");
+      if (saved?.apiKey && saved?.phoneNumberId) return saved as Creds;
+    } catch { /* ignore */ }
+    return null;
+  });
 
   /* trend filter */
   const [trendStart, setTrendStart] = useState("");
@@ -202,8 +220,23 @@ export default function Home() {
   const handleAnalyze = (e: React.FormEvent) => {
     e.preventDefault();
     if (apiKey && phoneNumberId) {
-      setSubmittedCreds({ apiKey, phoneNumberId });
+      const creds = { apiKey, phoneNumberId };
+      localStorage.setItem(CACHE_KEY, JSON.stringify(creds));
+      setSubmittedCreds(creds);
     }
+  };
+
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const handleRefresh = async () => {
+    if (!submittedCreds) return;
+    setIsRefreshing(true);
+    await queryClient.invalidateQueries({ queryKey: ["analytics-main"] });
+    await queryClient.refetchQueries({ queryKey: ["analytics-main"] });
+    if (trendEnabled) {
+      await queryClient.invalidateQueries({ queryKey: ["analytics-trend"] });
+      await queryClient.refetchQueries({ queryKey: ["analytics-trend"] });
+    }
+    setIsRefreshing(false);
   };
 
   const handleApplyTrend = () => {
@@ -304,14 +337,28 @@ export default function Home() {
         <div className="flex items-center gap-3">
           <img src="/logo.png" alt="The Wise Parrot" className="h-10 object-contain" />
         </div>
-        <a
-          href="https://growth.thewiseparrot.club/dashboard"
-          className="flex items-center gap-2 text-sm font-medium px-4 py-2 rounded-xl transition-all hover:opacity-90 active:scale-95"
-          style={{ background: BRAND.blue, color: "#fff" }}
-        >
-          <ArrowLeft className="w-4 h-4" />
-          Back to Dashboard
-        </a>
+        <div className="flex items-center gap-2">
+          {submittedCreds && (
+            <button
+              onClick={handleRefresh}
+              disabled={isRefreshing || isLoading}
+              title="Refresh analytics data"
+              className="flex items-center gap-2 text-sm font-medium px-4 py-2 rounded-xl transition-all hover:opacity-90 active:scale-95 disabled:opacity-60"
+              style={{ background: BRAND.green, color: "#fff" }}
+            >
+              <RefreshCw className={`w-4 h-4 ${isRefreshing ? "animate-spin" : ""}`} />
+              {isRefreshing ? "Refreshing…" : "Refresh"}
+            </button>
+          )}
+          <a
+            href="https://growth.thewiseparrot.club/dashboard"
+            className="flex items-center gap-2 text-sm font-medium px-4 py-2 rounded-xl transition-all hover:opacity-90 active:scale-95"
+            style={{ background: BRAND.blue, color: "#fff" }}
+          >
+            <ArrowLeft className="w-4 h-4" />
+            Back to Dashboard
+          </a>
+        </div>
       </header>
 
       {/* ── Page Content ── */}
