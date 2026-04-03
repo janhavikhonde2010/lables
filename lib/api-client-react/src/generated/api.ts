@@ -16,8 +16,10 @@ import type {
 import type {
   AnalyticsResult,
   ErrorResponse,
+  ExportResult,
   FullAnalytics,
   GetAnalyticsParams,
+  GetExportLeadsParams,
   GetLabelsParams,
   GetSubscribersParams,
   HealthStatus,
@@ -110,7 +112,6 @@ export function useHealthCheck<
 }
 
 /**
- * Fetches subscribers/leads from the WhatsApp growth API
  * @summary Fetch subscribers from WhatsApp API
  */
 export const getGetSubscribersUrl = (params: GetSubscribersParams) => {
@@ -205,8 +206,7 @@ export function useGetSubscribers<
 }
 
 /**
- * Fetches labels for chat analysis
- * @summary Fetch labels from WhatsApp API
+ * @summary Fetch labels derived from subscriber data
  */
 export const getGetLabelsUrl = (params: GetLabelsParams) => {
   const normalizedParams = new URLSearchParams();
@@ -273,7 +273,7 @@ export type GetLabelsQueryResult = NonNullable<
 export type GetLabelsQueryError = ErrorType<ErrorResponse>;
 
 /**
- * @summary Fetch labels from WhatsApp API
+ * @summary Fetch labels derived from subscriber data
  */
 
 export function useGetLabels<
@@ -300,7 +300,6 @@ export function useGetLabels<
 }
 
 /**
- * Fetches subscribers and labels, then returns full analytics breakdown
  * @summary Get full analytics for an account
  */
 export const getGetAnalyticsUrl = (params: GetAnalyticsParams) => {
@@ -386,6 +385,100 @@ export function useGetAnalytics<
   },
 ): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGetAnalyticsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Export leads filtered by labels
+ */
+export const getGetExportLeadsUrl = (params: GetExportLeadsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/whatsapp/export?${stringifiedParams}`
+    : `/api/whatsapp/export`;
+};
+
+export const getExportLeads = async (
+  params: GetExportLeadsParams,
+  options?: RequestInit,
+): Promise<ExportResult> => {
+  return customFetch<ExportResult>(getGetExportLeadsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetExportLeadsQueryKey = (params?: GetExportLeadsParams) => {
+  return [`/api/whatsapp/export`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetExportLeadsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getExportLeads>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  params: GetExportLeadsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getExportLeads>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetExportLeadsQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getExportLeads>>> = ({
+    signal,
+  }) => getExportLeads(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getExportLeads>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetExportLeadsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getExportLeads>>
+>;
+export type GetExportLeadsQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Export leads filtered by labels
+ */
+
+export function useGetExportLeads<
+  TData = Awaited<ReturnType<typeof getExportLeads>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  params: GetExportLeadsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getExportLeads>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetExportLeadsQueryOptions(params, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

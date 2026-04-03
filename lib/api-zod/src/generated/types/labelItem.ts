@@ -12,4 +12,6 @@ export interface LabelItem {
   name: string;
   /** @nullable */
   color: string | null;
+  /** @nullable */
+  count: number | null;
 }

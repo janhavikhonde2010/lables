@@ -5,8 +5,8 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-import type { AnalyticsResultRawDataItem } from "./analyticsResultRawDataItem";
 import type { LabelStat } from "./labelStat";
+import type { SubscriberRecord } from "./subscriberRecord";
 import type { TimeStat } from "./timeStat";
 
 export interface AnalyticsResult {
@@ -15,5 +15,5 @@ export interface AnalyticsResult {
   weekWise: TimeStat[];
   dayWise: TimeStat[];
   labelWise: LabelStat[];
-  rawData: AnalyticsResultRawDataItem[];
+  rawData: SubscriberRecord[];
 }

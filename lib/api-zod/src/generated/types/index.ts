@@ -7,15 +7,16 @@
  */
 
 export * from "./analyticsResult";
-export * from "./analyticsResultRawDataItem";
 export * from "./errorResponse";
+export * from "./exportResult";
 export * from "./fullAnalytics";
-export * from "./fullAnalyticsRawDataItem";
 export * from "./getAnalyticsParams";
+export * from "./getExportLeadsParams";
 export * from "./getLabelsParams";
 export * from "./getSubscribersParams";
 export * from "./healthStatus";
 export * from "./labelItem";
 export * from "./labelsResult";
 export * from "./labelStat";
+export * from "./subscriberRecord";
 export * from "./timeStat";

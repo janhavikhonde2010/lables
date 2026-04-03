@@ -16,7 +16,6 @@ export const HealthCheckResponse = zod.object({
 });
 
 /**
- * Fetches subscribers/leads from the WhatsApp growth API
  * @summary Fetch subscribers from WhatsApp API
  */
 export const GetSubscribersQueryParams = zod.object({
@@ -51,12 +50,22 @@ export const GetSubscribersResponse = zod.object({
       color: zod.string().nullable(),
     }),
   ),
-  rawData: zod.array(zod.record(zod.string(), zod.unknown())),
+  rawData: zod.array(
+    zod.object({
+      subscriber_id: zod.number().nullable(),
+      chat_id: zod.string().nullable(),
+      first_name: zod.string().nullable(),
+      last_name: zod.string().nullable(),
+      email: zod.string().nullable(),
+      label_names: zod.string().nullable(),
+      last_message_time: zod.string().nullable(),
+      unseen_count: zod.number().nullable(),
+    }),
+  ),
 });
 
 /**
- * Fetches labels for chat analysis
- * @summary Fetch labels from WhatsApp API
+ * @summary Fetch labels derived from subscriber data
  */
 export const GetLabelsQueryParams = zod.object({
   phoneNumberId: zod.coerce.string(),
@@ -69,18 +78,20 @@ export const GetLabelsResponse = zod.object({
       id: zod.number().nullable(),
       name: zod.string(),
       color: zod.string().nullable(),
+      count: zod.number().nullable(),
     }),
   ),
   total: zod.number(),
 });
 
 /**
- * Fetches subscribers and labels, then returns full analytics breakdown
  * @summary Get full analytics for an account
  */
 export const GetAnalyticsQueryParams = zod.object({
   phoneNumberId: zod.coerce.string(),
   apiKey: zod.coerce.string(),
+  startDate: zod.coerce.string().optional(),
+  endDate: zod.coerce.string().optional(),
 });
 
 export const GetAnalyticsResponse = zod.object({
@@ -115,9 +126,51 @@ export const GetAnalyticsResponse = zod.object({
       id: zod.number().nullable(),
       name: zod.string(),
       color: zod.string().nullable(),
+      count: zod.number().nullable(),
     }),
   ),
-  rawData: zod.array(zod.record(zod.string(), zod.unknown())),
+  rawData: zod.array(
+    zod.object({
+      subscriber_id: zod.number().nullable(),
+      chat_id: zod.string().nullable(),
+      first_name: zod.string().nullable(),
+      last_name: zod.string().nullable(),
+      email: zod.string().nullable(),
+      label_names: zod.string().nullable(),
+      last_message_time: zod.string().nullable(),
+      unseen_count: zod.number().nullable(),
+    }),
+  ),
   success: zod.boolean(),
   error: zod.string().nullable(),
+});
+
+/**
+ * @summary Export leads filtered by labels
+ */
+export const GetExportLeadsQueryParams = zod.object({
+  phoneNumberId: zod.coerce.string(),
+  apiKey: zod.coerce.string(),
+  labels: zod.coerce.string().optional(),
+  startDate: zod.coerce.string().optional(),
+  endDate: zod.coerce.string().optional(),
+});
+
+export const GetExportLeadsResponse = zod.object({
+  total: zod.number(),
+  subscribers: zod.array(
+    zod.object({
+      subscriber_id: zod.number().nullable(),
+      chat_id: zod.string().nullable(),
+      first_name: zod.string().nullable(),
+      last_name: zod.string().nullable(),
+      email: zod.string().nullable(),
+      label_names: zod.string().nullable(),
+      last_message_time: zod.string().nullable(),
+      unseen_count: zod.number().nullable(),
+    }),
+  ),
+  appliedLabels: zod.array(zod.string()),
+  startDate: zod.string().nullable(),
+  endDate: zod.string().nullable(),
 });

@@ -25,7 +25,24 @@ export interface LabelStat {
   color: string | null;
 }
 
-export type AnalyticsResultRawDataItem = { [key: string]: unknown };
+export interface SubscriberRecord {
+  /** @nullable */
+  subscriber_id: number | null;
+  /** @nullable */
+  chat_id: string | null;
+  /** @nullable */
+  first_name: string | null;
+  /** @nullable */
+  last_name: string | null;
+  /** @nullable */
+  email: string | null;
+  /** @nullable */
+  label_names: string | null;
+  /** @nullable */
+  last_message_time: string | null;
+  /** @nullable */
+  unseen_count: number | null;
+}
 
 export interface AnalyticsResult {
   total: number;
@@ -33,7 +50,7 @@ export interface AnalyticsResult {
   weekWise: TimeStat[];
   dayWise: TimeStat[];
   labelWise: LabelStat[];
-  rawData: AnalyticsResultRawDataItem[];
+  rawData: SubscriberRecord[];
 }
 
 export interface LabelItem {
@@ -42,14 +59,14 @@ export interface LabelItem {
   name: string;
   /** @nullable */
   color: string | null;
+  /** @nullable */
+  count: number | null;
 }
 
 export interface LabelsResult {
   labels: LabelItem[];
   total: number;
 }
-
-export type FullAnalyticsRawDataItem = { [key: string]: unknown };
 
 export interface FullAnalytics {
   total: number;
@@ -58,10 +75,20 @@ export interface FullAnalytics {
   dayWise: TimeStat[];
   labelWise: LabelStat[];
   labels: LabelItem[];
-  rawData: FullAnalyticsRawDataItem[];
+  rawData: SubscriberRecord[];
   success: boolean;
   /** @nullable */
   error: string | null;
+}
+
+export interface ExportResult {
+  total: number;
+  subscribers: SubscriberRecord[];
+  appliedLabels: string[];
+  /** @nullable */
+  startDate: string | null;
+  /** @nullable */
+  endDate: string | null;
 }
 
 export type GetSubscribersParams = {
@@ -77,4 +104,23 @@ export type GetLabelsParams = {
 export type GetAnalyticsParams = {
   phoneNumberId: string;
   apiKey: string;
+  /**
+   * ISO date string YYYY-MM-DD to filter from
+   */
+  startDate?: string;
+  /**
+   * ISO date string YYYY-MM-DD to filter to
+   */
+  endDate?: string;
+};
+
+export type GetExportLeadsParams = {
+  phoneNumberId: string;
+  apiKey: string;
+  /**
+   * Comma-separated list of label names to filter by
+   */
+  labels?: string;
+  startDate?: string;
+  endDate?: string;
 };

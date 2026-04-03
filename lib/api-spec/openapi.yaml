@@ -32,7 +32,6 @@ paths:
       operationId: getSubscribers
       tags: [whatsapp]
       summary: Fetch subscribers from WhatsApp API
-      description: Fetches subscribers/leads from the WhatsApp growth API
       parameters:
         - name: phoneNumberId
           in: query
@@ -58,7 +57,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
-          description: Internal server error
+          description: Server error
           content:
             application/json:
               schema:
@@ -68,8 +67,7 @@ paths:
     get:
       operationId: getLabels
       tags: [whatsapp]
-      summary: Fetch labels from WhatsApp API
-      description: Fetches labels for chat analysis
+      summary: Fetch labels derived from subscriber data
       parameters:
         - name: phoneNumberId
           in: query
@@ -95,7 +93,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
-          description: Internal server error
+          description: Server error
           content:
             application/json:
               schema:
@@ -106,7 +104,6 @@ paths:
       operationId: getAnalytics
       tags: [whatsapp]
       summary: Get full analytics for an account
-      description: Fetches subscribers and labels, then returns full analytics breakdown
       parameters:
         - name: phoneNumberId
           in: query
@@ -118,6 +115,18 @@ paths:
           required: true
           schema:
             type: string
+        - name: startDate
+          in: query
+          required: false
+          schema:
+            type: string
+            description: ISO date string YYYY-MM-DD to filter from
+        - name: endDate
+          in: query
+          required: false
+          schema:
+            type: string
+            description: ISO date string YYYY-MM-DD to filter to
       responses:
         "200":
           description: Full analytics data
@@ -132,7 +141,59 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "500":
-          description: Internal server error
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /whatsapp/export:
+    get:
+      operationId: getExportLeads
+      tags: [whatsapp]
+      summary: Export leads filtered by labels
+      parameters:
+        - name: phoneNumberId
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: apiKey
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: labels
+          in: query
+          required: false
+          schema:
+            type: string
+            description: Comma-separated list of label names to filter by
+        - name: startDate
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: endDate
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Filtered leads for export
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExportResult"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Server error
           content:
             application/json:
               schema:
@@ -181,6 +242,35 @@ components:
         - count
         - color
 
+    SubscriberRecord:
+      type: object
+      properties:
+        subscriber_id:
+          type: ["integer", "null"]
+        chat_id:
+          type: ["string", "null"]
+        first_name:
+          type: ["string", "null"]
+        last_name:
+          type: ["string", "null"]
+        email:
+          type: ["string", "null"]
+        label_names:
+          type: ["string", "null"]
+        last_message_time:
+          type: ["string", "null"]
+        unseen_count:
+          type: ["integer", "null"]
+      required:
+        - subscriber_id
+        - chat_id
+        - first_name
+        - last_name
+        - email
+        - label_names
+        - last_message_time
+        - unseen_count
+
     AnalyticsResult:
       type: object
       properties:
@@ -205,8 +295,7 @@ components:
         rawData:
           type: array
           items:
-            type: object
-            additionalProperties: true
+            $ref: "#/components/schemas/SubscriberRecord"
       required:
         - total
         - monthWise
@@ -224,10 +313,13 @@ components:
           type: string
         color:
           type: ["string", "null"]
+        count:
+          type: ["integer", "null"]
       required:
         - id
         - name
         - color
+        - count
 
     LabelsResult:
       type: object
@@ -270,8 +362,7 @@ components:
         rawData:
           type: array
           items:
-            type: object
-            additionalProperties: true
+            $ref: "#/components/schemas/SubscriberRecord"
         success:
           type: boolean
         error:
@@ -286,3 +377,27 @@ components:
         - rawData
         - success
         - error
+
+    ExportResult:
+      type: object
+      properties:
+        total:
+          type: integer
+        subscribers:
+          type: array
+          items:
+            $ref: "#/components/schemas/SubscriberRecord"
+        appliedLabels:
+          type: array
+          items:
+            type: string
+        startDate:
+          type: ["string", "null"]
+        endDate:
+          type: ["string", "null"]
+      required:
+        - total
+        - subscribers
+        - appliedLabels
+        - startDate
+        - endDate

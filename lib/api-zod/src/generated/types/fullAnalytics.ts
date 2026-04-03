@@ -5,9 +5,9 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-import type { FullAnalyticsRawDataItem } from "./fullAnalyticsRawDataItem";
 import type { LabelItem } from "./labelItem";
 import type { LabelStat } from "./labelStat";
+import type { SubscriberRecord } from "./subscriberRecord";
 import type { TimeStat } from "./timeStat";
 
 export interface FullAnalytics {
@@ -17,7 +17,7 @@ export interface FullAnalytics {
   dayWise: TimeStat[];
   labelWise: LabelStat[];
   labels: LabelItem[];
-  rawData: FullAnalyticsRawDataItem[];
+  rawData: SubscriberRecord[];
   success: boolean;
   /** @nullable */
   error: string | null;

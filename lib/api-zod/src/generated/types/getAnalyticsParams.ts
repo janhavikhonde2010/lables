@@ -9,4 +9,12 @@
 export type GetAnalyticsParams = {
   phoneNumberId: string;
   apiKey: string;
+  /**
+   * ISO date string YYYY-MM-DD to filter from
+   */
+  startDate?: string;
+  /**
+   * ISO date string YYYY-MM-DD to filter to
+   */
+  endDate?: string;
 };
